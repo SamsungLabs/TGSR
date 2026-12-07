@@ -1,0 +1,211 @@
+# Hallucinated-text detector training on SA-Text-HTD.
+model:
+  cldm:
+    target: terediff.model.cldm.ControlLDM
+    params:
+      latent_scale_factor: 0.18215
+      unet_cfg:
+        use_checkpoint: True
+        image_size: 32 # unused
+        in_channels: 4
+        out_channels: 4
+        model_channels: 320
+        attention_resolutions: [ 4, 2, 1 ]
+        num_res_blocks: 2
+        channel_mult: [ 1, 2, 4, 4 ]
+        num_head_channels: 64 # need to fix for flash-attn
+        use_spatial_transformer: True
+        use_linear_in_transformer: True
+        transformer_depth: 1
+        context_dim: 1024
+        legacy: False
+      vae_cfg:
+        embed_dim: 4
+        ddconfig:
+          double_z: true
+          z_channels: 4
+          resolution: 256
+          in_channels: 3
+          out_ch: 3
+          ch: 128
+          ch_mult:
+          - 1
+          - 2
+          - 4
+          - 4
+          num_res_blocks: 2
+          attn_resolutions: []
+          dropout: 0.0
+      clip_cfg:
+        embed_dim: 1024
+        vision_cfg:
+          image_size: 224
+          layers: 32
+          width: 1280
+          head_width: 80
+          patch_size: 14
+        text_cfg:
+          context_length: 77
+          vocab_size: 49408
+          width: 1024
+          heads: 16
+          layers: 24
+        layer: "penultimate"
+      controlnet_cfg:
+        use_checkpoint: True
+        image_size: 32 # unused
+        in_channels: 4
+        hint_channels: 4
+        model_channels: 320
+        attention_resolutions: [ 4, 2, 1 ]
+        num_res_blocks: 2
+        channel_mult: [ 1, 2, 4, 4 ]
+        num_head_channels: 64 # need to fix for flash-attn
+        use_spatial_transformer: True
+        use_linear_in_transformer: True
+        transformer_depth: 1
+        context_dim: 1024
+        legacy: False
+
+  swinir:
+    target: terediff.model.swinir.SwinIR
+    params:
+      img_size: 64
+      patch_size: 1
+      in_chans: 3
+      embed_dim: 180
+      depths: [6, 6, 6, 6, 6, 6, 6, 6]
+      num_heads: [6, 6, 6, 6, 6, 6, 6, 6]
+      window_size: 8
+      mlp_ratio: 2
+      sf: 8
+      img_range: 1.0
+      upsampler: "nearest+conv"
+      resi_connection: "1conv"
+      unshuffle: True
+      unshuffle_scale: 8
+
+  diffusion:
+    target: terediff.model.gaussian_diffusion.Diffusion
+    params:
+      linear_start: 0.00085
+      linear_end: 0.0120
+      timesteps: 1000
+      zero_snr: True
+      parameterization: v
+
+dataset:
+  train:
+    target: terediff.dataset.sa_text_htd.SATextHTDDataset
+    params:
+      # see README for the SA-Text-HTD layout
+      file_list:
+        - /PATH/TO/SA-Text-HTD/sr/tair_degradation/tair
+        - /PATH/TO/SA-Text-HTD/sr/tair_degradation/pisasr
+        - /PATH/TO/SA-Text-HTD/sr/tair_degradation/supir
+        - /PATH/TO/SA-Text-HTD/sr/tair_degradation/pasd
+        - /PATH/TO/SA-Text-HTD/sr/pasd_degradation/tair
+        - /PATH/TO/SA-Text-HTD/sr/pasd_degradation/pisasr
+        - /PATH/TO/SA-Text-HTD/sr/pasd_degradation/supir
+        - /PATH/TO/SA-Text-HTD/sr/pasd_degradation/pasd
+        - /PATH/TO/SA-Text-HTD/sr/stablesr_degradation/tair
+        - /PATH/TO/SA-Text-HTD/sr/stablesr_degradation/pisasr
+        - /PATH/TO/SA-Text-HTD/sr/stablesr_degradation/supir
+        - /PATH/TO/SA-Text-HTD/sr/stablesr_degradation/pasd
+      lr_list:
+        - /PATH/TO/SA-Text-HTD/lr/tair_degradation
+        - /PATH/TO/SA-Text-HTD/lr/tair_degradation
+        - /PATH/TO/SA-Text-HTD/lr/tair_degradation
+        - /PATH/TO/SA-Text-HTD/lr/tair_degradation
+        - /PATH/TO/SA-Text-HTD/lr/pasd_degradation
+        - /PATH/TO/SA-Text-HTD/lr/pasd_degradation
+        - /PATH/TO/SA-Text-HTD/lr/pasd_degradation
+        - /PATH/TO/SA-Text-HTD/lr/pasd_degradation
+        - /PATH/TO/SA-Text-HTD/lr/stablesr_degradation
+        - /PATH/TO/SA-Text-HTD/lr/stablesr_degradation
+        - /PATH/TO/SA-Text-HTD/lr/stablesr_degradation
+        - /PATH/TO/SA-Text-HTD/lr/stablesr_degradation
+      data_args:
+        mode: TRAIN
+        datasets: [sam_cleaned_100k]
+        ann_path: /PATH/TO/sa_text/restoration_dataset.json   # SA-Text annotations (TAIR release)
+        metadata_ann_path:
+          - /PATH/TO/SA-Text-HTD/labels/tair_degradation/tair.json
+          - /PATH/TO/SA-Text-HTD/labels/tair_degradation/pisasr.json
+          - /PATH/TO/SA-Text-HTD/labels/tair_degradation/supir.json
+          - /PATH/TO/SA-Text-HTD/labels/tair_degradation/pasd.json
+          - /PATH/TO/SA-Text-HTD/labels/pasd_degradation/tair.json
+          - /PATH/TO/SA-Text-HTD/labels/pasd_degradation/pisasr.json
+          - /PATH/TO/SA-Text-HTD/labels/pasd_degradation/supir.json
+          - /PATH/TO/SA-Text-HTD/labels/pasd_degradation/pasd.json
+          - /PATH/TO/SA-Text-HTD/labels/stablesr_degradation/tair.json
+          - /PATH/TO/SA-Text-HTD/labels/stablesr_degradation/pisasr.json
+          - /PATH/TO/SA-Text-HTD/labels/stablesr_degradation/supir.json
+          - /PATH/TO/SA-Text-HTD/labels/stablesr_degradation/pasd.json
+        model_img_size: [512, 512]
+        use_readable_text_only: false
+      file_backend_cfg:
+        target: terediff.dataset.file_backend.HardDiskBackend
+      out_size: 512
+      crop_type: none
+      use_hflip: false
+      use_rot: false
+      p_empty_prompt: 0.2
+
+  val:
+    target: terediff.dataset.sa_text_htd.SATextHTDDataset
+    params:
+      file_list: /PATH/TO/SA-Text-HTD/sr/tair_degradation/tair
+      lr_list: /PATH/TO/SA-Text-HTD/lr/tair_degradation
+      data_args:
+        mode: VAL
+        datasets: [sam_cleaned_100k]
+        ann_path: /PATH/TO/sa_text/restoration_dataset.json
+        metadata_ann_path: /PATH/TO/SA-Text-HTD/labels/tair_degradation/tair.json
+        model_img_size: [512, 512]
+        use_readable_text_only: false
+      file_backend_cfg:
+        target: terediff.dataset.file_backend.HardDiskBackend
+      out_size: 512
+      crop_type: none
+      use_hflip: false
+      use_rot: false
+      p_empty_prompt: 0.2
+
+train_batch_transform:
+  target: terediff.dataset.batch_transform.PreprocessedBatchTransform
+
+val_batch_transform:
+  target: terediff.dataset.batch_transform.PreprocessedBatchTransform
+
+train:
+  sd_path: weights/sd2.1-base-zsnr-laionaes5.ckpt
+  swinir_path: weights/realesrgan_s4_swinir_100k.pth
+  resume: weights/DiffBIR_v2.1.pt
+  exp_dir: outputs/detector_htd
+  train_steps: 100000
+  batch_size: 16                    # per process
+  learning_rate: 1e-4
+  num_workers: 4
+  ckpt_every: 5000
+  log_loss_every: 50
+
+val:
+  batch_size: 1
+  num_workers: 4
+  log_num_val_img: 1
+  log_image_every: 2500
+
+log_args:
+  log_tool:                         # wandb, or leave empty for stdout only
+  wandb_key:
+  wandb_proj_name:
+
+exp_args:
+  finetuning_method: text_spotting_module
+  resume_ckpt_dir: weights/terediff.pt   # TeReDiff stage 3; the detector starts from its text spotter
+  testr_ckpt_dir:
+  unet_feat_sampling_timestep: [10, 20, 30, 40, 50]   # validation only: sampling steps whose U-Net features are scored
+  ocr_loss_weight: 1.0
+  enable_text_readability: true
+  enable_confidence_head: true

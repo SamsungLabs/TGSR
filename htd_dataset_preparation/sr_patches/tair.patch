@@ -1,0 +1,38 @@
+--- a/val.py
++++ b/val.py
+@@ -42,8 +42,15 @@ def main(args):
+ 
+     
+     # load demo images from demo_imgs/ folder
+-    gt_imgs_path = sorted([f"{cfg.dataset.gt_img_path}/{img}" for img in os.listdir(cfg.dataset.gt_img_path) if img.endswith(".jpg")])
+-    lq_imgs_path = sorted([f"{cfg.dataset.lq_img_path}/{img}" for img in os.listdir(cfg.dataset.lq_img_path) if img.endswith(".jpg")])
++    gt_imgs_path = sorted([f"{cfg.dataset.gt_img_path}/{img}" for img in os.listdir(cfg.dataset.gt_img_path) if img.endswith((".jpg", ".png"))])
++    lq_imgs_path = sorted([f"{cfg.dataset.lq_img_path}/{img}" for img in os.listdir(cfg.dataset.lq_img_path) if img.endswith((".jpg", ".png"))])
++
++    # only process the images [s, e) of the sorted list, and skip the ones that are already done
++    sl = slice(args.s, args.e if args.e != -1 else None)
++    done = set(os.path.splitext(f)[0] for f in os.listdir(cfg.exp_args.save_val_img_dir)) if os.path.isdir(cfg.exp_args.save_val_img_dir) else set()
++    gt_imgs_path = [p for p in gt_imgs_path[sl] if os.path.basename(p).split('.')[0] not in done]
++    lq_imgs_path = [p for p in lq_imgs_path[sl] if os.path.basename(p).split('.')[0] not in done]
++    print(f'There are {len(lq_imgs_path)} images.')
+ 
+                     
+     # load models
+@@ -177,8 +184,7 @@ def main(args):
+                 img_save_path = f'{cfg.exp_args.save_val_img_dir}'
+                 os.makedirs(img_save_path, exist_ok=True)
+                 restored_img_pil = TF.to_pil_image(restored_img.squeeze().cpu())
+-                restored_img_pil.save(f'{img_save_path}/restored_{gt_id}.png')
+-                img_of_pred_text.save(f'{img_save_path}/pred_texts_{gt_id}.png')
++                restored_img_pil.save(f'{img_save_path}/{gt_id}.png')
+             
+             
+             # log total psnr, ssim, lpips for val
+@@ -261,5 +267,7 @@ if __name__ == "__main__":
+     parser = argparse.ArgumentParser()
+     parser.add_argument("--config", type=str, required=True)
+     parser.add_argument('--config_testr', type=str)
++    parser.add_argument("--s", type=int, default=0, help="index of the first image to process")
++    parser.add_argument("--e", type=int, default=-1, help="index after the last image to process, -1 for all")
+     args = parser.parse_args()
+     main(args)

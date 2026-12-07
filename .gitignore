@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.so
+*.egg-info/
+build/
+dist/
+
+*.ckpt
+*.pt
+*.pth
+weights/
+outputs/
+wandb/
+.ipynb_checkpoints/
+.vscode/
+.idea/

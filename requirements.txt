@@ -1,0 +1,16 @@
+# Install torch first (see README): torch==2.2.2 torchvision==0.17.2, CUDA 12.1 wheels.
+# detectron2 and TESTR/AdelaiDet are installed from the vendored folders with `pip install -e`.
+numpy==1.26.4
+xformers==0.0.25.post1
+omegaconf==2.3.0
+accelerate==0.28.0
+einops==0.7.0
+opencv-python==4.9.0.80
+scipy==1.12.0
+ftfy==6.2.0
+regex==2023.12.25
+timm==0.9.16
+pytorch-lightning==2.2.1  # only needed to unpickle the SD 2.1 checkpoint
+pyiqa==0.1.13
+wandb==0.19.8
+openai==3.24.0  # only for htd_dataset_preparation/query_llm_text_recognition.py

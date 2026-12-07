@@ -1,0 +1,56 @@
+--- a/test_pasd.py
++++ b/test_pasd.py
+@@ -92,7 +92,7 @@
+         unet=unet, controlnet=controlnet, scheduler=scheduler, safety_checker=None, requires_safety_checker=False,
+     )
+     #validation_pipeline.enable_vae_tiling()
+-    validation_pipeline._init_tiled_vae(encoder_tile_size=args.encoder_tiled_size, decoder_tile_size=args.decoder_tiled_size)
++    # tiled VAE is not used for the SA-Text-HTD outputs
+ 
+     if args.use_lcm_lora:
+         # load and fuse lcm lora
+@@ -125,6 +125,7 @@
+                 model_name="coca_ViT-L-14",
+                 pretrained="mscoco_finetuned_laion2B-s13B-b90k"
+                 )
++            model = model.to(device)
+             return model, transform, None
+     else:
+         return None, None, None
+@@ -161,7 +162,7 @@
+             caption = caption.replace("blurry", "clear").replace("noisy", "clean") #
+             validation_prompt = caption if args.prompt=="" else f"{caption}, {args.prompt}"
+         else:
+-            image = preprocess(image).unsqueeze(0)
++            image = preprocess(image).unsqueeze(0).to(device)
+             with torch.no_grad(), torch.cuda.amp.autocast():
+                 generated = model.generate(image)
+             caption = open_clip.decode(generated[0]).split("<end_of_text>")[0].replace("<start_of_text>", "")
+@@ -172,7 +173,7 @@
+     
+     return validation_prompt
+ 
+-def main(args, enable_xformers_memory_efficient_attention=True,):
++def main(args, enable_xformers_memory_efficient_attention=False,):
+     accelerator = Accelerator(
+         mixed_precision=args.mixed_precision,
+     )
+@@ -209,6 +210,10 @@
+         else:
+             image_names = [args.image_path]
+ 
++        # only process the images [s, e) of the sorted list, and skip the ones that are already done
++        image_names = sorted(image_names)[args.s:args.e if args.e != -1 else None]
++        image_names = [x for x in image_names if not os.path.exists(f'{args.output_dir}/{os.path.splitext(os.path.basename(x))[0]}.png')]
++
+         for image_name in image_names[:]:
+             validation_image = Image.open(image_name).convert("RGB")
+             #validation_image = Image.new(mode='RGB', size=validation_image.size, color=(0,0,0))
+@@ -303,5 +308,7 @@
+     parser.add_argument("--added_noise_level", type=int, default=900, help="additional noise level")
+     parser.add_argument("--offset_noise_scale", type=float, default=0.0, help="offset noise scale, not used")
+     parser.add_argument("--seed", type=int, default=None, help="seed")
++    parser.add_argument("--s", type=int, default=0, help="index of the first image to process")
++    parser.add_argument("--e", type=int, default=-1, help="index after the last image to process, -1 for all")
+     args = parser.parse_args()
+     main(args)
